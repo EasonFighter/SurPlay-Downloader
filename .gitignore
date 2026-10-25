@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# PyInstaller
+build/
+dist/
+*.spec.bak
+
+# 备份/临时
+*.bak
+*.tmp
+*.tmp0*
+*.log
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
