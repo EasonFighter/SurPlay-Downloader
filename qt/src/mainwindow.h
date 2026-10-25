@@ -2,15 +2,21 @@
 #include <QMainWindow>
 #include <QStringList>
 #include <QList>
-#include <QAtomicInt>
+#include <QVector>
+#include <QVariantMap>
+#include <QHash>
+#include <atomic>
+#include <functional>
 
 #include "modrinth.h"
+#include "theme.h"
 
 class QLineEdit;
 class QComboBox;
 class QLabel;
 class QPushButton;
 class QTableWidget;
+class QTreeWidget;
 class QPlainTextEdit;
 class QProgressBar;
 class QListWidget;
@@ -18,9 +24,7 @@ class QStackedWidget;
 class QWidget;
 class QFrame;
 
-namespace sp {
-class Downloader;
-}
+namespace sp { class Downloader; }
 
 class MainWindow : public QMainWindow
 {
@@ -32,8 +36,6 @@ public:
 signals:
     void logLine(const QString &line);
     void progress(int value);
-    void taskRow(int row, const QString &status);
-    void workDone(const QString &title, const QString &message, bool isError);
 
 private slots:
     void onNavChanged(int row);
@@ -41,37 +43,64 @@ private slots:
     void onBrowse();
     void onRefreshVersions();
     void onDownloadSelected();
-    void onOpenDetail(int row, int col);
+    void onResultsActivated();
     void onShowTasks();
     void onShowComplete();
     void onCategoryChip();
-    void onToggleTheme();
+    void onOpenSettings();
     void appendLog(const QString &line);
     void setProgress(int v);
+    void onTaskCancel();
+    void onTaskResume();
+    void onTaskDelete();
+    void onTaskClear();
+    void onDetailBack();
+    void onDetailDownload();
 
 private:
     QWidget *buildHeader();
     QWidget *buildSidebar();
     QWidget *buildListPage();
     QWidget *buildTasksPage();
-    void    setKind(const QString &kind);
-    void    applyTheme();
-    void    reloadInstalledVersions();
-    QString mcRoot() const;
-    void    startWork(const QString &title, std::function<QString()> fn);
+    QWidget *buildDetailPage();
+    void     applyTheme();
+    void     setKind(const QString &kind);
+    void     reloadInstalledVersions();
+    QString  mcRoot() const;
+    bool     debugOn() const;
+    void     showSpinner(bool on, const QString &text = QString());
 
+    struct Task {
+        int     id = 0;
+        QString title;
+        QString status;
+        QString kind;
+        QVariantMap payload;
+        QString time;
+    };
+    void enqueue(const QString &title, const QString &kind,
+                 const QVariantMap &payload, std::function<QString()> fn);
+    void pumpTasks();
+    void refreshTaskTable();
+    int  selectedTaskId() const;
+
+    void openDetail(int hitIndex);
+    void fillDetail(const QString &projectId, const QString &title);
+
+    QFrame         *m_header = nullptr;
     QLineEdit      *m_editDir = nullptr;
     QLineEdit      *m_editQuery = nullptr;
     QLineEdit      *m_editMcVer = nullptr;
     QComboBox      *m_cmbLoader = nullptr;
     QComboBox      *m_cmbTarget = nullptr;
     QLabel         *m_lblHint = nullptr;
+    QPushButton    *m_btnSettings = nullptr;
     QPushButton    *m_btnComplete = nullptr;
     QPushButton    *m_btnTasks = nullptr;
     QPushButton    *m_btnDownload = nullptr;
-    QPushButton    *m_btnTheme = nullptr;
-    QFrame         *m_header = nullptr;
     QTableWidget   *m_table = nullptr;
+    QTreeWidget    *m_tree = nullptr;
+    QStackedWidget *m_results = nullptr;
     QTableWidget   *m_taskTable = nullptr;
     QPlainTextEdit *m_log = nullptr;
     QProgressBar   *m_progress = nullptr;
@@ -80,10 +109,25 @@ private:
     QWidget        *m_chips = nullptr;
     QList<QPushButton *> m_chipButtons;
 
-    bool    m_dark = false;
-    QString m_kind = "mcver";
-    QString m_category = "全部";
+    QLabel         *m_detTitle = nullptr;
+    QLabel         *m_detMeta = nullptr;
+    QPlainTextEdit *m_detBody = nullptr;
+    QTableWidget   *m_detTable = nullptr;
+    QString         m_detId;
+    QString         m_detType;
+
+    theme::Mode m_themeMode = theme::Mode::Light;
+    bool        m_dark = false;
+    bool        m_debug = false;
+    int         m_threads = 64;
+    QString     m_kind = "mcver";
+    QString     m_category = "全部";
     QList<sp::MrHit> m_hits;
-    QStringList  m_mcList;
+    QStringList m_mcList;
     sp::Downloader *m_dl = nullptr;
+    QVector<Task> m_tasks;
+    QHash<int, std::function<QString()>> m_taskRunners;
+    int         m_nextTaskId = 1;
+    int         m_runningTask = -1;
+    std::atomic_bool m_cancelFlag{false};
 };

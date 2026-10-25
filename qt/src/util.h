@@ -39,6 +39,12 @@ QByteArray httpGet(const QString &url, int timeoutMs = 45000,
                    QString *err = nullptr, int redirects = 6);
 QJsonObject httpGetJson(const QString &url, int timeoutMs = 45000,
                         QString *err = nullptr);
+// 带 Range 的 GET（分段下载用）；httpStatus 回传状态码，206 表示服务端支持分段
+QByteArray httpGetRange(const QString &url, qint64 first, qint64 last,
+                        int *httpStatus = nullptr, int timeoutMs = 60000);
+// 探测远端文件大小（Range: bytes=0-0），失败返回 -1
+qint64 httpContentLength(const QString &url, int timeoutMs = 20000);
+
 QJsonArray  httpGetJsonArray(const QString &url, int timeoutMs = 45000,
                              QString *err = nullptr);
 

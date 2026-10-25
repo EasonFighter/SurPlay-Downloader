@@ -1,18 +1,46 @@
 #include "theme.h"
 
 #include <QApplication>
+#include <QGuiApplication>
 #include <QPalette>
 #include <QStyle>
+#include <QStyleHints>
 #include <QStyleFactory>
 
 namespace theme {
+
+Mode fromString(const QString &s)
+{
+    if (s == "dark")   return Mode::Dark;
+    if (s == "system") return Mode::System;
+    return Mode::Light;
+}
+
+QString toString(Mode m)
+{
+    if (m == Mode::Dark)   return "dark";
+    if (m == Mode::System) return "system";
+    return "light";
+}
+
+bool isDark(Mode mode)
+{
+    if (mode == Mode::Dark)   return true;
+    if (mode == Mode::Light)  return false;
+    // 跟随系统：Qt 6.5+ 能读到系统配色
+    if (QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark)
+        return true;
+    const QColor w = QGuiApplication::palette().color(QPalette::Window);
+    return w.lightness() < 128;
+}
 
 QString headerBg(bool dark)      { return dark ? "#1F2937" : "#0078D4"; }
 QString headerText(bool dark)    { return "#FFFFFF"; }
 QString headerSubText(bool dark) { return dark ? "#9CA3AF" : "#CFE8FF"; }
 
-void apply(QApplication &app, bool dark)
+void apply(QApplication &app, Mode mode)
 {
+    const bool dark = isDark(mode);
     // 基础风格：浅色保持 Windows 原生观感；深色在 Fusion 上套调色板更稳
     if (dark)
         app.setStyle(QStyleFactory::create("Fusion"));

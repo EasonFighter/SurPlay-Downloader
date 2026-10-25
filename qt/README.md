@@ -1,4 +1,4 @@
-# SurPlay 下载器 · Qt 版（1.0.0.1 Beta）
+# SurPlay 下载器 · Qt 版（1.0.0.2 Beta）
 
 原 Python/tkinter 版本的 C++/Qt 重构，**界面布局保持一致**，但改用 Qt 原生（Windows vista 风格）控件，不再自绘主题。
 
@@ -40,7 +40,31 @@ windeployqt --release --no-translations <exe>
 - NeoForge 仍需要给 patched 客户端 jar 注入 `Minecraft-Dists: client`，用 `rewriteJarManifest()` 做最小 ZIP 重写（只替换 MANIFEST，其余条目按原压缩数据整段复制，无需 zlib）
 - 界面里 `MoJang 源 + Modrinth`、侧栏分组、分类胶囊、结果表列（名称/简介/分类版本/来源/下载量）、安装到版本行、进度条、日志区均与旧版一致
 
+## 1.0.0.2 新增
+
+- **设置对话框**：外观（深色 / 浅色 / 跟随系统）、调试模式（决定日志面板显隐）、下载线程 32~96（默认 64）
+- **多线程分段下载**：按 Range 切片并发，每段独立 `.partN`，中断保留分段可续传
+- **任务页可管理**：中断 / 继续 / 删除 / 清空已结束
+- **模组详情页**：简介、加载器、可用版本表、一键下载
+- **MC 版本可折叠分组**：顶层按大版本系列，子项为 原版 / fabric / quilt / forge / neoforge
+- 筛选优先：版本命中排前并展开，加载器命中排在子项首位
+- 窗口缩至 1040×640；日志默认隐藏；侧栏分组标题改为整块底色白字
+- 启动即进入 Minecraft 栏并自动加载版本列表（加载中进度条转圈）
+- Modrinth 单次返回 25 → 50 条
+
+## 单文件打包（DLL 打进 exe）
+
+`tools/sfx_stub.cpp`（纯 Win32 自解压外壳）+ `tools/pack_sfx.py`（zip 载荷打包）已可用：
+
+```bash
+g++ -O2 -s -static -municode -mwindows tools/sfx_stub.cpp -o build/sfx_stub.exe
+python tools/pack_sfx.py <staging_dir> build/sfx_stub.exe <out.exe>
+```
+
+**注意**：Windows Defender 会把这类「自解压 + 启动子进程」的未签名程序判定为投放器并阻止执行
+（实测直接 `Permission denied`；去掉启动子进程的壳就能跑，说明是行为判定）。
+想真正单文件，需要**静态编译的 Qt**，而不是自解压外壳。
+
 ## 已知限制
 
-- 尚未做深色主题（故意保留 Qt 原生观感）
 - OptiFine 仍只做可用性提示（其安装器是 GUI 程序，无法无界面安装）

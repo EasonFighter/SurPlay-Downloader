@@ -188,6 +188,65 @@ QByteArray httpGet(const QString &url, int timeoutMs, QString *err, int redirect
     return data;
 }
 
+QByteArray httpGetRange(const QString &url, qint64 first, qint64 last,
+                        int *httpStatus, int timeoutMs)
+{
+    thread_local QNetworkAccessManager *nam = nullptr;
+    if (!nam)
+        nam = new QNetworkAccessManager();
+
+    QNetworkRequest req{QUrl(url)};
+    req.setHeader(QNetworkRequest::UserAgentHeader, kUserAgent);
+    req.setRawHeader("Range", QString("bytes=%1-%2").arg(first).arg(last).toUtf8());
+    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                     QNetworkRequest::NoLessSafeRedirectPolicy);
+    req.setTransferTimeout(timeoutMs);
+
+    QNetworkReply *reply = nam->get(req);
+    QEventLoop loop;
+    QTimer timer;
+    timer.setSingleShot(true);
+    QObject::connect(&timer, &QTimer::timeout, &loop, [&]() { reply->abort(); loop.quit(); });
+    QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    timer.start(timeoutMs + 2000);
+    loop.exec();
+
+    QByteArray data;
+    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (httpStatus) *httpStatus = status;
+    if (reply->error() == QNetworkReply::NoError || status == 206)
+        data = reply->readAll();
+    reply->deleteLater();
+    return data;
+}
+
+qint64 httpContentLength(const QString &url, int timeoutMs)
+{
+    thread_local QNetworkAccessManager *nam = nullptr;
+    if (!nam)
+        nam = new QNetworkAccessManager();
+    QNetworkRequest req{QUrl(url)};
+    req.setHeader(QNetworkRequest::UserAgentHeader, kUserAgent);
+    req.setRawHeader("Range", "bytes=0-0");
+    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                     QNetworkRequest::NoLessSafeRedirectPolicy);
+    req.setTransferTimeout(timeoutMs);
+    QNetworkReply *reply = nam->get(req);
+    QEventLoop loop;
+    QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    loop.exec();
+    qint64 total = -1;
+    const QByteArray cr = reply->rawHeader("Content-Range");
+    if (!cr.isEmpty()) {
+        const int slash = cr.lastIndexOf('/');
+        if (slash > 0) total = cr.mid(slash + 1).trimmed().toLongLong();
+    }
+    if (total < 0)
+        total = reply->header(QNetworkRequest::ContentLengthHeader).toLongLong();
+    reply->deleteLater();
+    return total > 0 ? total : -1;
+}
+
 QJsonObject httpGetJson(const QString &url, int timeoutMs, QString *err)
 {
     QString e;

@@ -20,6 +20,21 @@ struct MrHit {
     QStringList gameVersions;
 };
 
+struct MrProject {
+    QString id, title, description, body, iconUrl, author;
+    qint64  downloads = 0;
+    QStringList loaders, gameVersions;
+};
+
+struct MrVersionRow {
+    QString name, versionNumber, date;
+    QStringList gameVersions, loaders;
+    QString fileName, downloadUrl, sha1;
+};
+
+MrProject mrProject(const QString &id);
+QList<MrVersionRow> mrVersions(const QString &id);
+
 // projectType: mod / modpack / resourcepack / shader / datapack
 QList<MrHit> mrSearch(const QString &query, const QString &projectType,
                       const QString &mcVersion, const QString &loader,

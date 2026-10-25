@@ -23,5 +23,5 @@ target_link_libraries(SurPlayDownloader PRIVATE
     Qt6::Widgets Qt6::Network Qt6::Concurrent)
 
 target_compile_definitions(SurPlayDownloader PRIVATE
-    APP_VERSION_STR="1.0.0.1 Beta"
+    APP_VERSION_STR="1.0.0.2 Beta"
     QT_NO_CAST_FROM_ASCII_DISABLED)

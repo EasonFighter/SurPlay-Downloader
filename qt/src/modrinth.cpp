@@ -34,7 +34,7 @@ QList<MrHit> mrSearch(const QString &query, const QString &projectType,
     QUrl url(kModrinthApi + "/search");
     QUrlQuery q;
     q.addQueryItem("query", query);
-    q.addQueryItem("limit", "25");
+    q.addQueryItem("limit", "50");
     q.addQueryItem("index", "relevance");
     q.addQueryItem("facets", QString::fromUtf8(
         QJsonDocument(facets).toJson(QJsonDocument::Compact)));
@@ -59,6 +59,52 @@ QList<MrHit> mrSearch(const QString &query, const QString &projectType,
         for (const auto &gv : h.value("versions").toArray())
             m.gameVersions << gv.toString();
         out << m;
+    }
+    return out;
+}
+
+MrProject mrProject(const QString &id)
+{
+    MrProject p;
+    const QJsonObject o = httpGetJson(kModrinthApi + "/project/" + id, 40000, nullptr);
+    p.id = o.value("id").toString();
+    p.title = o.value("title").toString();
+    p.description = o.value("description").toString();
+    p.body = o.value("body").toString();
+    p.iconUrl = o.value("icon_url").toString();
+    p.downloads = static_cast<qint64>(o.value("downloads").toDouble());
+    for (const auto &g : o.value("game_versions").toArray())
+        p.gameVersions << g.toString();
+    for (const auto &l : o.value("loaders").toArray())
+        p.loaders << l.toString();
+    return p;
+}
+
+QList<MrVersionRow> mrVersions(const QString &id)
+{
+    QList<MrVersionRow> out;
+    const QJsonArray arr = httpGetJsonArray(
+        kModrinthApi + "/project/" + id + "/version", 40000, nullptr);
+    for (const auto &vv : arr) {
+        const QJsonObject v = vv.toObject();
+        MrVersionRow r;
+        r.name = v.value("name").toString();
+        r.versionNumber = v.value("version_number").toString();
+        r.date = v.value("date_published").toString().left(10);
+        for (const auto &g : v.value("game_versions").toArray())
+            r.gameVersions << g.toString();
+        for (const auto &l : v.value("loaders").toArray())
+            r.loaders << l.toString();
+        const QJsonArray files = v.value("files").toArray();
+        QJsonObject file;
+        for (const auto &fv : files)
+            if (fv.toObject().value("primary").toBool()) { file = fv.toObject(); break; }
+        if (file.isEmpty() && !files.isEmpty())
+            file = files.at(0).toObject();
+        r.fileName = file.value("filename").toString();
+        r.downloadUrl = file.value("url").toString();
+        r.sha1 = file.value("hashes").toObject().value("sha1").toString();
+        out << r;
     }
     return out;
 }
