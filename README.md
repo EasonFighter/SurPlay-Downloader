@@ -1,7 +1,8 @@
 # SurPlay 下载器
 
-> **C++/Qt 版（1.0.0.1 Beta）已上线**：界面布局与 Python 版一致，改用 Qt 原生控件，
-> 支持深色模式与圆角按钮。源码在 [`qt/`](qt/)，Release 里下载 `SurPlay-Qt-*.zip`（解压即用）。
+> **C++/Qt 版（1.0.0.3 Beta）已上线**：界面布局与 Python 版一致，Qt 原生控件，
+> 支持深色/浅色/跟随系统、圆角按钮、多线程分段下载、任务中断续传、模组详情页。
+> 源码在 [`qt/`](qt/)，Release 里的 **单文件 exe** 下载后双击即可运行（无需 DLL）。
 > 下面这份说明对应 Python 版（0.4.1.3，仍在维护）。
 
 一个面向 **PCL CE（Plain Craft Launcher 社区版）** 用户目录的 Minecraft 资源下载与安装工具。图形界面基于 tkinter，单文件 EXE 分发。

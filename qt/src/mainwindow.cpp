@@ -88,7 +88,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     m_pages = new QStackedWidget(central);
     m_pages->addWidget(buildListPage());
     m_pages->addWidget(buildTasksPage());
-    m_pages->addWidget(buildDetailPage());
+    m_pages->addWidget(buildDetailPage());     // 2: 模组/资源详情
+    m_pages->addWidget(buildMcDetailPage());   // 3: MC 版本详情
     body->addWidget(m_pages);
     root->addLayout(body, 1);
     setCentralWidget(central);
@@ -316,6 +317,10 @@ QWidget *MainWindow::buildListPage()
     m_btnDownload->setMinimumSize(118, 30);
     connect(m_btnDownload, &QPushButton::clicked, this, &MainWindow::onDownloadSelected);
     row4->addWidget(m_btnDownload);
+    auto *btnDetail = new QPushButton("查看详情");
+    btnDetail->setMinimumSize(92, 30);
+    connect(btnDetail, &QPushButton::clicked, this, &MainWindow::onOpenDetailButton);
+    row4->addWidget(btnDetail);
     row4->addStretch(1);
     v->addLayout(row4);
 
@@ -435,6 +440,123 @@ QWidget *MainWindow::buildDetailPage()
     m_detTable->setColumnWidth(3, 110);
     v->addWidget(m_detTable, 3);
     return page;
+}
+
+// ---------------------------------------------------------------- MC 版本详情页
+QWidget *MainWindow::buildMcDetailPage()
+{
+    auto *page = new QWidget(this);
+    auto *v = new QVBoxLayout(page);
+    v->setContentsMargins(14, 10, 14, 10);
+    v->setSpacing(10);
+
+    auto *top = new QHBoxLayout;
+    auto *btnBack = new QPushButton("返回");
+    btnBack->setMinimumSize(72, 30);
+    connect(btnBack, &QPushButton::clicked, this, [this] { m_pages->setCurrentIndex(0); });
+    top->addWidget(btnBack);
+    m_mcTitle = new QLabel("Minecraft");
+    QFont tf = m_mcTitle->font();
+    tf.setPointSize(14);
+    tf.setBold(true);
+    m_mcTitle->setFont(tf);
+    top->addWidget(m_mcTitle);
+    top->addStretch(1);
+    v->addLayout(top);
+
+    m_mcMeta = new QLabel;
+    m_mcMeta->setObjectName("hint");
+    v->addWidget(m_mcMeta);
+
+    auto *box = new QGroupBox("安装选项", page);
+    auto *form = new QFormLayout(box);
+    form->setContentsMargins(14, 14, 14, 12);
+    form->setSpacing(9);
+
+    m_mcLoader = new QComboBox(box);
+    for (const char *l : kLoaders)
+        m_mcLoader->addItem(QString::fromUtf8(l));
+    m_mcLoader->setMinimumWidth(160);
+    form->addRow("加载器", m_mcLoader);
+
+    m_mcLoaderVer = new QLineEdit(box);
+    m_mcLoaderVer->setPlaceholderText("留空 = 自动选最新稳定版（例如 0.20.1 / 62.0.9 / 26.1.2.122）");
+    form->addRow("加载器版本", m_mcLoaderVer);
+
+    auto *tip = new QLabel("选好加载器后点下面的「开始安装」；安装完成后会自动补全文件与 Java 运行时。", box);
+    tip->setObjectName("hint");
+    tip->setWordWrap(true);
+    form->addRow(tip);
+    v->addWidget(box);
+
+    auto *lbl = new QLabel("本机已安装的相关版本");
+    QFont lf = lbl->font();
+    lf.setBold(true);
+    lbl->setFont(lf);
+    v->addWidget(lbl);
+
+    m_mcInstalled = new QListWidget;
+    v->addWidget(m_mcInstalled, 1);
+
+    auto *row = new QHBoxLayout;
+    row->addStretch(1);
+    auto *btnBack2 = new QPushButton("返回列表");
+    btnBack2->setMinimumSize(96, 32);
+    connect(btnBack2, &QPushButton::clicked, this, [this] { m_pages->setCurrentIndex(0); });
+    row->addWidget(btnBack2);
+    auto *btnInstall = new QPushButton("开始安装");
+    btnInstall->setObjectName("accent");
+    btnInstall->setMinimumSize(120, 32);
+    btnInstall->setDefault(true);
+    connect(btnInstall, &QPushButton::clicked, this, &MainWindow::onMcInstall);
+    row->addWidget(btnInstall);
+    v->addLayout(row);
+    return page;
+}
+
+void MainWindow::openMcDetail(const QString &verId)
+{
+    m_mcVer = verId;
+    m_mcTitle->setText("Minecraft " + verId);
+    m_mcMeta->setText("双击/点击「开始安装」才会下载；加载器可留空为原版。");
+
+    // 本机已安装的相关版本（含加载器实例）
+    m_mcInstalled->clear();
+    for (const QString &id : sp::installedVersions(mcRoot())) {
+        if (id.contains(verId))
+            m_mcInstalled->addItem(id);
+    }
+    if (m_mcInstalled->count() == 0)
+        m_mcInstalled->addItem("（本机还没有该版本的实例）");
+
+    m_pages->setCurrentIndex(3);
+}
+
+void MainWindow::onMcInstall()
+{
+    if (m_mcVer.isEmpty())
+        return;
+    const QString ld = m_mcLoader->currentText();
+    const QString lk = (ld == "原版") ? QString() : ld;
+    const QString lv = m_mcLoaderVer->text().trimmed();
+
+    QVariantMap payload;
+    payload["ver"] = m_mcVer;
+    payload["loader"] = lk;
+    payload["loaderVer"] = lv;
+    payload["root"] = mcRoot();
+
+    enqueue(QString("安装 %1 %2").arg(m_mcVer, ld), "mc", payload, [this, payload]() {
+        return sp::installVersion(payload["root"].toString(),
+                                  payload["ver"].toString(), *m_dl,
+            [this](const QString &s) { QMetaObject::invokeMethod(this, "appendLog",
+                    Qt::QueuedConnection, Q_ARG(QString, s)); },
+            [this](int p) { QMetaObject::invokeMethod(this, "setProgress",
+                    Qt::QueuedConnection, Q_ARG(int, p)); },
+            payload["loader"].toString(),
+            payload["loaderVer"].toString());
+    });
+    m_pages->setCurrentIndex(1);
 }
 
 // ---------------------------------------------------------------- 主题
@@ -667,11 +789,13 @@ void MainWindow::onSearch()
 
             struct Group { QString major; QStringList ids; };
             QList<Group> groups;
+            QHash<QString, QString> typeById;
             for (const auto &v : vers) {
                 if (cat != "全部" && categoryOfType(v.type) != cat)
                     continue;
                 if (!q.isEmpty() && !v.id.contains(q, Qt::CaseInsensitive))
                     continue;
+                typeById.insert(v.id, categoryOfType(v.type));
                 const QString mj = majorOf(v.id);
                 int found = -1;
                 for (int i = 0; i < groups.size(); ++i)
@@ -699,23 +823,11 @@ void MainWindow::onSearch()
 
                 for (const QString &id : g.ids) {
                     m_mcList << id;
-                    QStringList loaders;
-                    loaders << "原版";
-                    for (int i = 1; i < 5; ++i)
-                        loaders << QString::fromUtf8(kLoaders[i]);
-                    if (!loader.isEmpty()) {
-                        const int idx = loaders.indexOf(loader);
-                        if (idx > 0)
-                            loaders.move(idx, 0);       // 有筛选时优先
-                    }
-                    for (const QString &ld : loaders) {
-                        auto *child = new QTreeWidgetItem(top);
-                        child->setText(0, QString("%1  ·  %2").arg(id, ld));
-                        child->setText(1, ld == "原版" ? "原版" : "加载器");
-                        child->setText(2, ld == "原版" ? "官方本体" : ("自动安装 " + ld));
-                        child->setData(0, Qt::UserRole, id);
-                        child->setData(0, Qt::UserRole + 1, ld);
-                    }
+                    auto *child = new QTreeWidgetItem(top);
+                    child->setText(0, id);
+                    child->setText(1, typeById.value(id));
+                    child->setText(2, "双击查看详情 / 选择加载器");
+                    child->setData(0, Qt::UserRole, id);
                 }
                 if (!mcVer.isEmpty() && g.major.startsWith(mcVer))
                     top->setExpanded(true);
@@ -764,7 +876,7 @@ void MainWindow::onResultsActivated()
         auto *it = m_tree->currentItem();
         if (!it || !it->parent())
             return;                        // 点的是分组标题
-        onDownloadSelected();
+        openMcDetail(it->data(0, Qt::UserRole).toString());
         return;
     }
     const int row = m_table->currentRow();
@@ -788,6 +900,7 @@ void MainWindow::openDetail(int hitIndex)
                            .arg(h.downloads));
     m_detBody->setPlainText("正在加载详情…");
     m_detTable->setRowCount(0);
+    appendLog("打开详情页：" + h.title);
 
     const QString id = h.id;
     auto *watcher = new QFutureWatcher<QPair<sp::MrProject, QList<sp::MrVersionRow>>>(this);
@@ -797,7 +910,12 @@ void MainWindow::openDetail(int hitIndex)
         watcher->deleteLater();
         const sp::MrProject &p = res.first;
 
-        m_detBody->setPlainText(p.body.isEmpty() ? p.description : p.body);
+        if (p.title.isEmpty() && res.second.isEmpty()) {
+            m_detBody->setPlainText("详情获取失败（网络），可直接点右上角下载。原简介："
+                                    + m_detMeta->text());
+        } else {
+            m_detBody->setPlainText(p.body.isEmpty() ? p.description : p.body);
+        }
         m_detMeta->setText(QString("下载 %1  ·  加载器 %2  ·  版本 %3")
                                .arg(p.downloads)
                                .arg(p.loaders.join("/"))
@@ -846,32 +964,21 @@ void MainWindow::onDetailDownload()
 }
 
 // ---------------------------------------------------------------- 下载
+void MainWindow::onOpenDetailButton()
+{
+    onResultsActivated();
+}
+
 void MainWindow::onDownloadSelected()
 {
     if (m_kind == "mcver") {
+        // MC 版本：安装入口统一放在版本详情页里（选加载器后安装）
         auto *it = m_tree->currentItem();
         if (!it || !it->parent()) {
-            QMessageBox::information(this, "提示", "请选中「版本 · 加载器」子项。");
+            QMessageBox::information(this, "提示", "请先选中一个 Minecraft 版本。");
             return;
         }
-        const QString ver = it->data(0, Qt::UserRole).toString();
-        const QString ld = it->data(0, Qt::UserRole + 1).toString();
-
-        QVariantMap payload;
-        payload["ver"] = ver;
-        payload["loader"] = (ld == "原版") ? QString() : ld;
-        payload["root"] = mcRoot();
-
-        enqueue(QString("安装 %1 %2").arg(ver, ld), "mc", payload, [this, payload]() {
-            return sp::installVersion(payload["root"].toString(),
-                                      payload["ver"].toString(), *m_dl,
-                [this](const QString &s) { QMetaObject::invokeMethod(this, "appendLog",
-                        Qt::QueuedConnection, Q_ARG(QString, s)); },
-                [this](int p) { QMetaObject::invokeMethod(this, "setProgress",
-                        Qt::QueuedConnection, Q_ARG(int, p)); },
-                payload["loader"].toString());
-        });
-        m_pages->setCurrentIndex(1);
+        openMcDetail(it->data(0, Qt::UserRole).toString());
         return;
     }
 

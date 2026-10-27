@@ -52,18 +52,28 @@ windeployqt --release --no-translations <exe>
 - 启动即进入 Minecraft 栏并自动加载版本列表（加载中进度条转圈）
 - Modrinth 单次返回 25 → 50 条
 
-## 单文件打包（DLL 打进 exe）
+## 单文件打包（用户拿到一个 exe 就能跑）
 
-`tools/sfx_stub.cpp`（纯 Win32 自解压外壳）+ `tools/pack_sfx.py`（zip 载荷打包）已可用：
+**结论：用 WinRAR SFX，不要自己写自解压外壳。**
+
+| 方案 | 结果 |
+| --- | --- |
+| 自写 Win32 外壳 + `CreateProcessW` 拉起子进程 | Windows Defender 判定为投放器，**直接拒绝执行**（Permission denied） |
+| 自写外壳但只解压不启动 | 能跑（说明是行为判定，不是 PE 损坏） |
+| **WinRAR SFX（官方签名模块）** | **正常，静默解压到 %TEMP% 并自动启动** |
+
+打包（需要本机安装 WinRAR）：
 
 ```bash
-g++ -O2 -s -static -municode -mwindows tools/sfx_stub.cpp -o build/sfx_stub.exe
-python tools/pack_sfx.py <staging_dir> build/sfx_stub.exe <out.exe>
+python tools/pack_sfx_rar.py <staging_dir> <out.exe>
 ```
 
-**注意**：Windows Defender 会把这类「自解压 + 启动子进程」的未签名程序判定为投放器并阻止执行
-（实测直接 `Permission denied`；去掉启动子进程的壳就能跑，说明是行为判定）。
-想真正单文件，需要**静态编译的 Qt**，而不是自解压外壳。
+staging 目录里应包含 `SurPlayDownloader.exe`、`Qt6*.dll`、MinGW 运行库
+（`libgcc_s_seh-1.dll` / `libstdc++-6.dll` / `libwinpthread-1.dll`）以及
+`platforms/ imageformats/ iconengines/ networkinformation/ styles/ tls/ generic/`。
+
+SFX 行为：静默解压到 `%TEMP%\RarSFX0` → 启动 → 退出后自动清理。
+（`tools/sfx_stub.cpp` + `tools/pack_sfx.py` 是自写外壳的存档，保留作参考，别用于发布。）
 
 ## 已知限制
 

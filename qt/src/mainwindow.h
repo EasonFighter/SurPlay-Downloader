@@ -56,6 +56,8 @@ private slots:
     void onTaskClear();
     void onDetailBack();
     void onDetailDownload();
+    void onMcInstall();
+    void onOpenDetailButton();
 
 private:
     QWidget *buildHeader();
@@ -63,6 +65,7 @@ private:
     QWidget *buildListPage();
     QWidget *buildTasksPage();
     QWidget *buildDetailPage();
+    QWidget *buildMcDetailPage();
     void     applyTheme();
     void     setKind(const QString &kind);
     void     reloadInstalledVersions();
@@ -85,6 +88,7 @@ private:
     int  selectedTaskId() const;
 
     void openDetail(int hitIndex);
+    void openMcDetail(const QString &verId);
     void fillDetail(const QString &projectId, const QString &title);
 
     QFrame         *m_header = nullptr;
@@ -108,6 +112,14 @@ private:
     QStackedWidget *m_pages = nullptr;
     QWidget        *m_chips = nullptr;
     QList<QPushButton *> m_chipButtons;
+
+    // MC 版本详情页
+    QLabel         *m_mcTitle = nullptr;
+    QLabel         *m_mcMeta = nullptr;
+    QComboBox      *m_mcLoader = nullptr;
+    QLineEdit      *m_mcLoaderVer = nullptr;
+    QListWidget    *m_mcInstalled = nullptr;
+    QString         m_mcVer;
 
     QLabel         *m_detTitle = nullptr;
     QLabel         *m_detMeta = nullptr;
