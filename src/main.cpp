@@ -5,13 +5,22 @@
 #include <QTimer>
 
 #include "mainwindow.h"
+#include "updater.h"
 
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
     QApplication::setApplicationName("SurPlay 下载器");
-    QApplication::setApplicationVersion("1.0.0.1 Beta");
+    QApplication::setApplicationVersion(APP_VERSION_STR);
     QApplication::setOrganizationName("SurPlay");
+
+    // 自动更新辅助模式（由旧版本以 --apply-update 启动）：等旧进程退出 → 覆盖 exe → 重启
+    {
+        const QStringList a = app.arguments();
+        const int ai = a.indexOf("--apply-update");
+        if (ai >= 0 && ai + 3 < a.size())
+            return sp::runApplyUpdateHelper(a.at(ai + 1), a.at(ai + 2), a.at(ai + 3));
+    }
 
     // Qt 原生（Windows vista 风格）外观，不套自定义主题
     QApplication::setStyle("windowsvista");

@@ -41,6 +41,7 @@
 #include <QRegularExpression>
 #include <QTableWidget>
 #include <QThreadPool>
+#include <QTimer>
 #include <QStyle>
 #include <QTreeWidget>
 #include <QtConcurrent>
@@ -100,6 +101,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
         }
     }
     QMetaObject::invokeMethod(this, "onSearch", Qt::QueuedConnection);
+
+    // 启动后延迟 1.5 秒静默检查 GitHub Releases，有新版本再弹窗
+    if (QSettings().value("update/autoCheck", true).toBool())
+        QTimer::singleShot(1500, this, [this]() { startUpdateCheck(true); });
 }
 
 MainWindow::~MainWindow()
@@ -192,6 +197,11 @@ void MainWindow::onOpenSettings()
     spThreads->setSuffix(" 线程");
     form->addRow("下载线程", spThreads);
 
+    QSettings stPrev;
+    auto *chkAutoUpdate = new QCheckBox("启动时自动检查 GitHub 更新", &dlg);
+    chkAutoUpdate->setChecked(stPrev.value("update/autoCheck", true).toBool());
+    form->addRow("自动更新", chkAutoUpdate);
+
     auto *tip = new QLabel("线程越多越快，过高可能被服务器限速；默认 64。", &dlg);
     tip->setObjectName("hint");
     tip->setWordWrap(true);
@@ -222,6 +232,7 @@ void MainWindow::onOpenSettings()
     st.setValue("ui/theme", theme::toString(m_themeMode));
     st.setValue("ui/debug", m_debug);
     st.setValue("net/threads", m_threads);
+    st.setValue("update/autoCheck", chkAutoUpdate->isChecked());
 
     if (m_dl) m_dl->setThreads(m_threads);
     QThreadPool::globalInstance()->setMaxThreadCount(m_threads);

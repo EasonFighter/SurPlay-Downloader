@@ -10,6 +10,7 @@
 
 #include "modrinth.h"
 #include "theme.h"
+#include "updater.h"
 #include "widgets.h"
 
 class QLineEdit;
@@ -63,6 +64,7 @@ private slots:
     void onDetailDownload();
     void onMcInstall();
     void onOpenDetailButton();
+    void onCheckUpdate();
 
 private:
     QWidget *buildHeader();
@@ -95,6 +97,8 @@ private:
     void openDetail(int hitIndex);
     void openMcDetail(const QString &verId);
     void fillDetail(const QString &projectId, const QString &title);
+    void startUpdateCheck(bool silent);
+    void showUpdateDialog(const QList<sp::ReleaseInfo> &rels, bool autoTriggered);
 
     QFrame         *m_header = nullptr;
     QLineEdit      *m_editDir = nullptr;
@@ -106,6 +110,7 @@ private:
     QPushButton    *m_btnSettings = nullptr;
     QPushButton    *m_btnComplete = nullptr;
     QPushButton    *m_btnTasks = nullptr;
+    QPushButton    *m_btnUpdate = nullptr;
     QPushButton    *m_btnDownload = nullptr;
     QScrollArea    *m_resScroll = nullptr;
     QWidget        *m_resHost = nullptr;
@@ -161,4 +166,5 @@ private:
     int         m_nextTaskId = 1;
     int         m_runningTask = -1;
     std::atomic_bool m_cancelFlag{false};
+    bool        m_updateChecking = false;
 };

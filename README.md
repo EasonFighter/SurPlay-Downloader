@@ -17,6 +17,7 @@
 - **设置**：外观（深色 / 浅色 / 跟随系统）、调试模式（日志面板显隐）
 - **任务页**：中断 / 继续 / 删除 / 清空已结束
 - **模组详情页**：简介、加载器、可用版本表、一键下载
+- **自动更新**：启动时自动检查 GitHub Releases，顶栏「检查更新」可看版本列表并一键更新（下载校验 SHA256 → 自动替换并重启）
 
 ## 为什么需要「兼容修正」
 
@@ -58,6 +59,8 @@ windeployqt --release --no-translations <exe>
 | `src/mainwindow_ui.cpp` | 页面构建与导航：顶栏 / 侧栏 / 列表 / 任务 / 详情 / MC 版本详情页 |
 | `src/mainwindow_query.cpp` | 搜索 / 详情 / 下载 / 安装动作 |
 | `src/mw_helpers.h` | 内部小工具（版本分类、愚人节版本识别等） |
+| `src/mainwindow_update.cpp` | 检查更新 / GitHub 版本列表对话框 / 自动更新流程 |
+| `src/updater.*` | 更新内核：Releases API、版本比较、下载校验、自替换重启（`--apply-update`） |
 | `src/util.*` | SHA1、路径、JSON、HTTP、Java 探测、**ZIP manifest 重写** |
 | `src/downloader.*` | 单文件下载与多线程分段下载（SHA1 校验、续传、多源回退） |
 | `src/mojang.*` | 版本清单/详情、原版安装、文件补全、Java 运行时补全 |
@@ -86,12 +89,27 @@ tools\packsfx.exe <staging_dir> <out.exe>
 （`tools/packsfx.cpp` 编译：`g++ -O2 -std=c++17 -municode -static -o packsfx.exe packsfx.cpp`；
 需要本机装有 WinRAR，默认 `C:\Program Files\WinRAR\WinRAR.exe`。）
 
+## 自动更新
+
+- **版本列表来源**：`GET https://api.github.com/repos/EasonFighter/SurPlay-Downloader/releases?per_page=30`
+  （含预发布；资产优先取名字带 `Single` 的 `.exe`）。
+- **版本比较**：按点分数字逐段比较（`1.0.1.3` > `1.0.0.3`），数字相同则正式版 > 预发布。
+- **触发方式**：
+  - 启动后 1.5 秒静默检查 → 有更新弹出版本列表对话框（可在「设置 → 启动时自动检查 GitHub 更新」关闭，也可「跳过此版本」）；
+  - 顶栏「检查更新」按钮手动打开同一对话框。
+- **更新流程**：`updater.cpp` 下载资产到 `%TEMP%\SurPlayUpdate\`（进度条 + 大小 + GitHub `digest` 的 SHA256 校验）→
+  启动 `新版本.exe --apply-update <新exe> <目标exe> <旧进程PID>` 辅助进程 → 旧进程退出后覆盖目标 exe 并重新启动。
+  全程只用 Win32 API，不依赖 shell / 脚本宿主；单文件 WinRAR SFX 运行时自动定位外层 exe。
+- **发布新版本**：改 `CMakeLists.txt` 的 `APP_VERSION_STR` 与 `project(VERSION)` → 编译 → 建 tag `vX.Y.Z-beta`
+  并上传 `.exe` 资产（名字带 `Single` 优先）。
+
 ## 历史
 
 - **1.0.0.1**：从原 Python/tkinter 版重构为 C++/Qt 6，界面布局保持一致；深色模式 + 圆角按钮
 - **1.0.0.2**：设置对话框、多线程分段下载、任务管理、模组详情页、MC 版本折叠分组
 - **1.0.0.3**：MC 版本双击进详情页选加载器
 - **1.0.1.x**：细节完善（版本号见 `CMakeLists.txt` 的 `APP_VERSION_STR`）
+- **1.0.1.3**：自动更新：GitHub Releases 版本列表、启动自动检查、下载校验、自动替换重启
 
 ## 已知限制
 

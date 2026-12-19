@@ -73,14 +73,16 @@ QWidget *MainWindow::buildHeader()
 
     m_btnComplete = new QPushButton("文件补全", header);
     m_btnTasks = new QPushButton("下载任务", header);
+    m_btnUpdate = new QPushButton("检查更新", header);
     m_btnSettings = new QPushButton("设置", header);
-    for (auto *b : {m_btnComplete, m_btnTasks, m_btnSettings}) {
+    for (auto *b : {m_btnComplete, m_btnTasks, m_btnUpdate, m_btnSettings}) {
         b->setMinimumSize(84, 30);
         b->setCursor(Qt::PointingHandCursor);
         h->addWidget(b);
     }
     connect(m_btnComplete, &QPushButton::clicked, this, &MainWindow::onShowComplete);
     connect(m_btnTasks, &QPushButton::clicked, this, &MainWindow::onShowTasks);
+    connect(m_btnUpdate, &QPushButton::clicked, this, &MainWindow::onCheckUpdate);
     connect(m_btnSettings, &QPushButton::clicked, this, &MainWindow::onOpenSettings);
     return header;
 }
