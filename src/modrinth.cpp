@@ -11,6 +11,7 @@
 namespace sp {
 
 namespace {
+
 QString subDirFor(const QString &type)
 {
     if (type == "mod") return "mods";
@@ -18,30 +19,71 @@ QString subDirFor(const QString &type)
     if (type == "shader") return "shaderpacks";
     return QString();
 }
+
+// Modrinth 官方 API 在国内经常 TLS 握手超时（实测 30s 都连不上），
+// 所以优先走国内镜像，失败再回退官方。镜像不改变响应结构。
+QStringList apiBases()
+{
+    static const QStringList bases{
+        QStringLiteral("https://mod.mcimirror.top/modrinth/v2"),
+        QStringLiteral("https://api.modrinth.com/v2"),
+    };
+    return bases;
+}
+
+QJsonObject getJsonAny(const QString &path, QString *err = nullptr, int timeoutMs = 15000)
+{
+    QString lastErr;
+    for (const QString &base : apiBases()) {
+        QString e;
+        const QJsonObject o = httpGetJson(base + path, timeoutMs, &e);
+        if (!o.isEmpty())
+            return o;
+        if (lastErr.isEmpty())
+            lastErr = e;
+    }
+    if (err)
+        *err = lastErr;
+    return {};
+}
+
+QJsonArray getArrayAny(const QString &path, int timeoutMs = 15000)
+{
+    for (const QString &base : apiBases()) {
+        QString e;
+        const QJsonArray a = httpGetJsonArray(base + path, timeoutMs, &e);
+        if (!a.isEmpty())
+            return a;
+    }
+    return {};
+}
+
 } // namespace
 
 QList<MrHit> mrSearch(const QString &query, const QString &projectType,
-                      const QString &mcVersion, const QString &loader, QString *err)
+                      const QString &mcVersion, const QString &loader, QString *err,
+                      int limit, const QString &sort, const QString &tag)
 {
     QList<MrHit> out;
     QJsonArray facets;
     facets.append(QJsonArray{ "project_type:" + projectType });
     if (!mcVersion.isEmpty())
         facets.append(QJsonArray{ "versions:" + mcVersion });
-    if (!loader.isEmpty())
+    // 只有 mod / modpack 才按加载器过滤；资源包/光影/数据包没有加载器概念
+    if (!loader.isEmpty() && (projectType == "mod" || projectType == "modpack"))
         facets.append(QJsonArray{ "categories:" + loader });
+    if (!tag.isEmpty() && tag != "全部")
+        facets.append(QJsonArray{ "categories:" + tag });
 
-    QUrl url(kModrinthApi + "/search");
     QUrlQuery q;
     q.addQueryItem("query", query);
-    q.addQueryItem("limit", "50");
-    q.addQueryItem("index", "relevance");
+    q.addQueryItem("limit", QString::number(qBound(1, limit, 100)));
+    q.addQueryItem("index", sort.isEmpty() ? QStringLiteral("relevance") : sort);
     q.addQueryItem("facets", QString::fromUtf8(
         QJsonDocument(facets).toJson(QJsonDocument::Compact)));
-    url.setQuery(q);
 
     QString e;
-    const QJsonObject root = httpGetJson(url.toString(), 40000, &e);
+    const QJsonObject root = getJsonAny("/search?" + q.toString(QUrl::FullyEncoded), &e);
     if (root.isEmpty()) {
         if (err) *err = e;
         return out;
@@ -66,7 +108,7 @@ QList<MrHit> mrSearch(const QString &query, const QString &projectType,
 MrProject mrProject(const QString &id)
 {
     MrProject p;
-    const QJsonObject o = httpGetJson(kModrinthApi + "/project/" + id, 40000, nullptr);
+    const QJsonObject o = getJsonAny("/project/" + id);
     p.id = o.value("id").toString();
     p.title = o.value("title").toString();
     p.description = o.value("description").toString();
@@ -83,8 +125,7 @@ MrProject mrProject(const QString &id)
 QList<MrVersionRow> mrVersions(const QString &id)
 {
     QList<MrVersionRow> out;
-    const QJsonArray arr = httpGetJsonArray(
-        kModrinthApi + "/project/" + id + "/version", 40000, nullptr);
+    const QJsonArray arr = getArrayAny("/project/" + id + "/version");
     for (const auto &vv : arr) {
         const QJsonObject v = vv.toObject();
         MrVersionRow r;
@@ -112,20 +153,22 @@ QList<MrVersionRow> mrVersions(const QString &id)
 QString mrInstall(const QString &projectId, const QString &projectType,
                   const QString &mcVersion, const QString &loader,
                   const QString &mcRoot, const QString &targetVersion,
-                  Downloader &dl, const LogFn &log)
+                  Downloader &dl, const LogFn &log, const QString &destOverride)
 {
-    QUrl url(kModrinthApi + "/project/" + projectId + "/version");
     QUrlQuery q;
     if (!mcVersion.isEmpty())
         q.addQueryItem("game_versions", QString("[\"%1\"]").arg(mcVersion));
     if (!loader.isEmpty())
         q.addQueryItem("loaders", QString("[\"%1\"]").arg(loader));
-    url.setQuery(q);
+
+    QString path = "/project/" + projectId + "/version";
+    if (!q.isEmpty())
+        path += "?" + q.toString(QUrl::FullyEncoded);
 
     QString err;
-    const QJsonArray versions = httpGetJsonArray(url.toString(), 40000, &err);
+    const QJsonArray versions = getArrayAny(path, 20000);
     if (versions.isEmpty())
-        return QString("没有匹配的版本（%1）").arg(err);
+        return QStringLiteral("没有匹配的版本（网络或镜像均不可用）");
 
     const QJsonObject ver = versions.at(0).toObject();
     const QJsonArray files = ver.value("files").toArray();
@@ -146,7 +189,10 @@ QString mrInstall(const QString &projectId, const QString &projectType,
 
     QString destDir;
     const QString sub = subDirFor(projectType);
-    if (!sub.isEmpty()) {
+    if (!destOverride.isEmpty() && projectType != "modpack") {
+        // MOD / 资源包 / 光影 / 数据包：用户自选目录
+        destDir = destOverride;
+    } else if (!sub.isEmpty()) {
         destDir = joinPath(mcRoot, sub);
     } else if (!targetVersion.isEmpty()) {
         destDir = joinPath(joinPath(joinPath(mcRoot, "versions"), targetVersion), "mods");

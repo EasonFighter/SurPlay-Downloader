@@ -1,22 +1,16 @@
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-.venv/
-venv/
-
-# PyInstaller
+# CMake / 构建产物
 build/
-dist/
-*.spec.bak
+build-*/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+*.user
 
-# 备份/临时
+# 工具二进制（源码在 tools/*.cpp）
+tools/*.exe
+tools/*.dll
+
+# 临时/备份
 *.bak
 *.tmp
-*.tmp0*
 *.log
-
-# 编辑器
-.vscode/
-.idea/
-*.swp

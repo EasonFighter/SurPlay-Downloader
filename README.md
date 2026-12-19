@@ -1,11 +1,7 @@
-# SurPlay 下载器
+# SurPlay 下载器（C++ / Qt 6）
 
-> **C++/Qt 版（1.0.0.3 Beta）已上线**：界面布局与 Python 版一致，Qt 原生控件，
-> 支持深色/浅色/跟随系统、圆角按钮、多线程分段下载、任务中断续传、模组详情页。
-> 源码在 [`qt/`](qt/)，Release 里的 **单文件 exe** 下载后双击即可运行（无需 DLL）。
-> 下面这份说明对应 Python 版（0.4.1.3，仍在维护）。
-
-一个面向 **PCL CE（Plain Craft Launcher 社区版）** 用户目录的 Minecraft 资源下载与安装工具。图形界面基于 tkinter，单文件 EXE 分发。
+面向 **PCL CE（Plain Craft Launcher 社区版）** `.minecraft` 目录的 Minecraft 资源下载与安装工具。
+**全项目纯 C++**：界面与逻辑用 Qt 6（Widgets / Network / Concurrent）+ Win32 API，无 Python、无 tkinter。
 
 因为 PCL CE 在中国大陆禁用了「Minecraft 下载 / 文件补全 / 整合包安装」，很多版本装完启动不了、加载器识别不出来。这个工具就是来补上这些缺口的。
 
@@ -17,56 +13,86 @@
 - **文件补全**：按版本 json 逐项校验（大小 + SHA1），补齐 client.jar / 依赖库 / 资产索引 / 资产对象 / natives
 - **Java 运行时补全**：按 Mojang 官方 `runtime/<组件>/windows-x64/<组件>` 布局自动下载 Java 17/21/25
 - **加载器兼容修正**：自动处理 PCL CE 与 FML 对版本 json 的不同要求（见下）
+- **多线程分段下载**：Range 切片并发，每段独立 `.partN`，中断可续传（线程数 32~96 可调）
+- **设置**：外观（深色 / 浅色 / 跟随系统）、调试模式（日志面板显隐）
+- **任务页**：中断 / 继续 / 删除 / 清空已结束
+- **模组详情页**：简介、加载器、可用版本表、一键下载
 
 ## 为什么需要「兼容修正」
 
-实测出来的坑，都已在代码里自动处理：
-
 | 问题 | 现象 | 处理 |
 | --- | --- | --- |
-| Forge/NeoForge 版本目录里没有 `<版本ID>.jar` | PCL 判定「文件缺失」→ 想下载 → 地区受限 → 启动被取消（`CancelledException`） | 补全逻辑会按加载器类型分别处理 |
+| Forge/NeoForge 版本目录里没有 `<版本ID>.jar` | PCL 判定「文件缺失」→ 想下载 → 地区受限 → 启动被取消 | 补全逻辑按加载器类型分别处理 |
 | NeoForge 26.x 的 `version.json` 不含 NeoForge 本体库 | FML 报 `The patched Minecraft jar is missing` | 把 `net.neoforged:neoforge:<ver>:universal` 写进 `libraries` |
 | patched 客户端 jar 未带 `Minecraft-Dists` | FML 报 `dev environment Minecraft jar ... out-of-date gradle plugin` | 给 MANIFEST 注入 `Minecraft-Dists: client`，并按 `minecraft-client-patched:<mc>-<neoForm>` 坐标放置 |
 | Forge 62 需要打过补丁的客户端 jar | `Field fluid is not private and an instance field` | 把 `forge-<full>-client.jar` 复制成 `<版本ID>.jar`，并移除 json 的 `jar` 字段 |
-| Fabric/Quilt 的库只给 maven 根地址 | 下载到的 jar 打不开（`BadZipFile`） | 自行拼接 `根地址 + group/artifact/version/文件名` |
+| Fabric/Quilt 的库只给 maven 根地址 | 下载到的 jar 打不开 | 自行拼接 `根地址 + group/artifact/version/文件名` |
 | Fabric/Quilt 的版本列表顺序不单调 | 选中很旧的加载器版本 | 剔除 beta/alpha/rc 后按数字排序取最新 |
 
 > NeoForge 与 Forge 的游戏 jar 策略**正好相反**，代码里分成两条分支，别随手改。
 
-## 使用
+## 编译
 
-1. 下载 Release 里的 `SurPlay下载器.exe`，双击运行
-2. 选择 `.minecraft` 目录（默认 `E:\Eason(单独版)\cm\CE\.minecraft`，可自行修改）
-3. 「版本」填 MC 版本号，「加载器」选 原版 / Fabric / Quilt / Forge / NeoForge
-4. 点「搜索」→ 选中条目 → 下载安装
-5. 安装完成后会自动做文件补全与 Java 运行时补全，之后回 PCL CE 直接启动
-
-标题栏的「文件补全」按钮可对已安装版本单独执行补全（修历史遗留的坏实例）。
-
-### Java 要求
-
-| 加载器 / 版本 | Java |
-| --- | --- |
-| MC 1.20.5 及以下 | 17+ |
-| MC 1.21.x / NeoForge 21.x | 21+ |
-| MC 26.1+ / NeoForge 26.x / Forge 62.x | 25+ |
-
-找不到满足要求的 Java 时，程序会提示两种解决办法；也可以直接让「文件补全」自动下载。
-
-## 自行打包
+环境：Qt 6.11.1 (mingw_64) + MinGW 13.1 + CMake + Ninja，全部位于 `D:\Qt`。
 
 ```bash
-# 需要 Python 3.9 + tkinter（Windows 官方安装包自带）
-pip install pyinstaller pillow
-pyinstaller --clean "SurPlay下载器.spec"
+export PATH="/d/Qt/Tools/mingw1310_64/bin:/d/Qt/Tools/Ninja:/d/Qt/Tools/CMake_64/bin:$PATH"
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_PREFIX_PATH="D:/Qt/6.11.1/mingw_64" \
+      -DCMAKE_CXX_COMPILER="D:/Qt/Tools/mingw1310_64/bin/g++.exe"
+ninja -C build
 ```
 
-产物在 `dist/SurPlay下载器.exe`（单文件）。
+产物 `build/SurPlayDownloader.exe`。拷到目标目录后执行：
 
-> 注意：**不要**用没有 tkinter 的 Python 打包，否则启动会报 `No module named 'tkinter'`。
+```bash
+windeployqt --release --no-translations <exe>
+```
 
-## 说明
+## 目录结构
 
-- 本工具只做文件的**下载与摆放**，不含任何游戏文件，也不修改/绕过登录校验
-- 游戏本体与模组版权归各自作者所有，请通过官方渠道购买正版
-- 需要正版账号才能进入正版服务器；单机请使用启动器的离线账户
+| 路径 | 作用 |
+| --- | --- |
+| `src/main.cpp` | 入口（QApplication、主题、MainWindow） |
+| `src/mainwindow.*` | 主窗口核心：构造、主题、设置、日志、任务队列 |
+| `src/mainwindow_ui.cpp` | 页面构建与导航：顶栏 / 侧栏 / 列表 / 任务 / 详情 / MC 版本详情页 |
+| `src/mainwindow_query.cpp` | 搜索 / 详情 / 下载 / 安装动作 |
+| `src/mw_helpers.h` | 内部小工具（版本分类、愚人节版本识别等） |
+| `src/util.*` | SHA1、路径、JSON、HTTP、Java 探测、**ZIP manifest 重写** |
+| `src/downloader.*` | 单文件下载与多线程分段下载（SHA1 校验、续传、多源回退） |
+| `src/mojang.*` | 版本清单/详情、原版安装、文件补全、Java 运行时补全 |
+| `src/loaders.*` | Fabric / Quilt / Forge / NeoForge 安装 + 版本 json 修正 |
+| `src/modrinth.*` | Modrinth 搜索与下载 |
+| `src/theme.*` | 主题（深色/浅色/跟随系统）与全局 QSS |
+| `src/widgets.*` | 自定义控件 |
+| `tools/packsfx.cpp` | **单文件打包工具（C++）**：WinRAR SFX |
+| `tools/sfx_stub.cpp` | 早期自写外壳存档（已被 Defender 拦，仅留作参考） |
+
+## 单文件打包（用户拿到一个 exe 就能跑）
+
+**结论：用 WinRAR SFX，不要自己写自解压外壳。**
+
+- 自写 Win32 外壳 + `CreateProcessW` 拉起子进程 → Windows Defender 判为投放器，**直接拒绝执行**
+- **WinRAR SFX（官方签名模块）** → 正常，静默解压到 `%TEMP%\RarSFX0` → 启动 → 退出后自动清理
+
+staging 目录需包含 `SurPlayDownloader.exe`、`Qt6*.dll`、MinGW 运行库
+（`libgcc_s_seh-1.dll` / `libstdc++-6.dll` / `libwinpthread-1.dll`）以及
+`platforms/ imageformats/ iconengines/ networkinformation/ styles/ tls/ generic/`。
+
+```powershell
+tools\packsfx.exe <staging_dir> <out.exe>
+```
+
+（`tools/packsfx.cpp` 编译：`g++ -O2 -std=c++17 -municode -static -o packsfx.exe packsfx.cpp`；
+需要本机装有 WinRAR，默认 `C:\Program Files\WinRAR\WinRAR.exe`。）
+
+## 历史
+
+- **1.0.0.1**：从原 Python/tkinter 版重构为 C++/Qt 6，界面布局保持一致；深色模式 + 圆角按钮
+- **1.0.0.2**：设置对话框、多线程分段下载、任务管理、模组详情页、MC 版本折叠分组
+- **1.0.0.3**：MC 版本双击进详情页选加载器
+- **1.0.1.x**：细节完善（版本号见 `CMakeLists.txt` 的 `APP_VERSION_STR`）
+
+## 已知限制
+
+- OptiFine 仅做可用性检测（其安装器是 GUI 程序，无法无界面安装）；建议改用 Sodium / Iris

@@ -10,6 +10,7 @@
 
 #include "modrinth.h"
 #include "theme.h"
+#include "widgets.h"
 
 class QLineEdit;
 class QComboBox;
@@ -17,6 +18,8 @@ class QLabel;
 class QPushButton;
 class QTableWidget;
 class QTreeWidget;
+class QScrollArea;
+class QVBoxLayout;
 class QPlainTextEdit;
 class QProgressBar;
 class QListWidget;
@@ -32,6 +35,8 @@ class MainWindow : public QMainWindow
 public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
+    void demoOpenDetail(const QString &vid);
+    void demoSearch(const QString &kind, const QString &query);
 
 signals:
     void logLine(const QString &line);
@@ -102,8 +107,16 @@ private:
     QPushButton    *m_btnComplete = nullptr;
     QPushButton    *m_btnTasks = nullptr;
     QPushButton    *m_btnDownload = nullptr;
-    QTableWidget   *m_table = nullptr;
-    QTreeWidget    *m_tree = nullptr;
+    QScrollArea    *m_resScroll = nullptr;
+    QWidget        *m_resHost = nullptr;
+    QVBoxLayout    *m_resLayout = nullptr;
+    QComboBox      *m_cmbTag = nullptr;
+    QComboBox      *m_cmbSort = nullptr;
+    QLineEdit      *m_editDlDir = nullptr;
+    QPushButton    *m_btnDlDir = nullptr;
+    QScrollArea    *m_mcScroll = nullptr;
+    QWidget        *m_mcHost = nullptr;
+    QVBoxLayout    *m_mcLayout = nullptr;
     QStackedWidget *m_results = nullptr;
     QTableWidget   *m_taskTable = nullptr;
     QPlainTextEdit *m_log = nullptr;
@@ -111,6 +124,7 @@ private:
     QListWidget    *m_nav = nullptr;
     QStackedWidget *m_pages = nullptr;
     QWidget        *m_chips = nullptr;
+    QWidget        *m_filterBox = nullptr;
     QList<QPushButton *> m_chipButtons;
 
     // MC 版本详情页
@@ -118,13 +132,18 @@ private:
     QLabel         *m_mcMeta = nullptr;
     QComboBox      *m_mcLoader = nullptr;
     QLineEdit      *m_mcLoaderVer = nullptr;
-    QListWidget    *m_mcInstalled = nullptr;
+    QList<ui::ItemRow *> m_mcRows;
+    QString         m_mcLoaderName;
     QString         m_mcVer;
+    int             m_pickIdx = -1;
+    QString         m_dlDirOverride;
 
     QLabel         *m_detTitle = nullptr;
     QLabel         *m_detMeta = nullptr;
     QPlainTextEdit *m_detBody = nullptr;
-    QTableWidget   *m_detTable = nullptr;
+    QScrollArea    *m_detScroll = nullptr;
+    QWidget        *m_detHost = nullptr;
+    QVBoxLayout    *m_detLayout = nullptr;
     QString         m_detId;
     QString         m_detType;
 

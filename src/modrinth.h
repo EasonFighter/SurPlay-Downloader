@@ -38,12 +38,15 @@ QList<MrVersionRow> mrVersions(const QString &id);
 // projectType: mod / modpack / resourcepack / shader / datapack
 QList<MrHit> mrSearch(const QString &query, const QString &projectType,
                       const QString &mcVersion, const QString &loader,
-                      QString *err = nullptr);
+                      QString *err = nullptr, int limit = 100,
+                      const QString &sort = QStringLiteral("relevance"),
+                      const QString &tag = QString());
 
 // 下载并放到对应目录；targetVersion 用于整合包/数据包的版本隔离目录
 QString mrInstall(const QString &projectId, const QString &projectType,
                   const QString &mcVersion, const QString &loader,
                   const QString &mcRoot, const QString &targetVersion,
-                  Downloader &dl, const LogFn &log);
+                  Downloader &dl, const LogFn &log,
+                  const QString &destOverride = QString());
 
 } // namespace sp

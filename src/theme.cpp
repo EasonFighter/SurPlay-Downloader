@@ -34,7 +34,7 @@ bool isDark(Mode mode)
     return w.lightness() < 128;
 }
 
-QString headerBg(bool dark)      { return dark ? "#1F2937" : "#0078D4"; }
+QString headerBg(bool dark)      { return dark ? "#1E6FD9" : "#0078D4"; }
 QString headerText(bool dark)    { return "#FFFFFF"; }
 QString headerSubText(bool dark) { return dark ? "#9CA3AF" : "#CFE8FF"; }
 
@@ -49,18 +49,18 @@ void apply(QApplication &app, Mode mode)
 
     QPalette p;
     if (dark) {
-        p.setColor(QPalette::Window,          QColor("#252526"));
+        p.setColor(QPalette::Window,          QColor("#1B1B1B"));
         p.setColor(QPalette::WindowText,      QColor("#E6E6E6"));
-        p.setColor(QPalette::Base,            QColor("#1E1E1E"));
+        p.setColor(QPalette::Base,            QColor("#232323"));
         p.setColor(QPalette::AlternateBase,   QColor("#2A2A2B"));
         p.setColor(QPalette::ToolTipBase,     QColor("#2A2A2B"));
         p.setColor(QPalette::ToolTipText,     QColor("#E6E6E6"));
         p.setColor(QPalette::Text,            QColor("#E6E6E6"));
-        p.setColor(QPalette::Button,          QColor("#333335"));
+        p.setColor(QPalette::Button,          QColor("#2B2B2B"));
         p.setColor(QPalette::ButtonText,      QColor("#E6E6E6"));
         p.setColor(QPalette::BrightText,      QColor("#FF6B6B"));
         p.setColor(QPalette::Link,            QColor("#4EA1F3"));
-        p.setColor(QPalette::Highlight,       QColor("#0E639C"));
+        p.setColor(QPalette::Highlight,       QColor("#1E6FD9"));
         p.setColor(QPalette::HighlightedText, QColor("#FFFFFF"));
         p.setColor(QPalette::PlaceholderText, QColor("#8A8A8A"));
         p.setColor(QPalette::Disabled, QPalette::Text,       QColor("#6E6E6E"));
@@ -79,10 +79,10 @@ void apply(QApplication &app, Mode mode)
     const QString bgPress = dark ? "#2A2A2C" : "#E1EEF9";
     const QString border  = dark ? "#4A4A4D" : "#C9C9C9";
     const QString text    = dark ? "#E6E6E6" : "#1B1B1B";
-    const QString accent  = "#0078D4";
+    const QString accent  = "#1E6FD9";
     const QString accentHi = dark ? "#3B9BE8" : "#1A88DB";
     const QString base    = dark ? "#1E1E1E" : "#FFFFFF";
-    const QString panel   = dark ? "#252526" : "#F3F3F3";
+    const QString panel   = dark ? "#232323" : "#F3F3F3";
     const QString muted   = dark ? "#9A9A9A" : "#6B6B6B";
 
     const QString qss = QString(R"(
@@ -184,7 +184,46 @@ QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
         .arg(bg, bgHover, bgPress, border, text, accent, accentHi, base,
              QString(dark ? "#6E6E6E" : "#9A9A9A"))
         .arg(panel);
-    app.setStyleSheet(qss);
+    // 卡片 / 分组 / 胶囊 等自定义组件的配色（跟随主题，避免写死在控件里）
+    const QString extra = QString(R"(
+QFrame#card, QFrame#itemRow, QFrame#resCard {
+    background: %1; border-radius: 8px;
+}
+QFrame#itemRow:hover, QFrame#resCard:hover { background: %2; }
+QPushButton#sectionHeader {
+    background: %1; border: none; border-radius: 8px;
+    text-align: left; padding: 0 14px; color: %4;
+}
+QPushButton#sectionHeader:hover { background: %2; }
+QPushButton#chip {
+    background: transparent; color: %3; border: none;
+    border-radius: 14px; padding: 4px 14px;
+}
+QPushButton#chip:hover { background: %2; color: %4; }
+QPushButton#chip:checked { background: %5; color: #FFFFFF; font-weight: 600; }
+QLabel#muted, QLabel#mutedSmall, QLabel#arrow { color: %3; }
+QLabel#desc { color: %4; }
+QLabel#tag { color: %6; }
+QPushButton#moreBtn {
+    background: transparent; color: %6; border: 1px dashed %3;
+    border-radius: 6px; padding: 7px 12px; margin-top: 2px;
+}
+QPushButton#moreBtn:hover { background: %2; color: %4; }
+QPushButton#iconBtn {
+    background: transparent; color: %4; border: none;
+    border-radius: 15px; font-size: 15px;
+}
+QPushButton#iconBtn:hover { background: %2; }
+QLineEdit#versionEdit {
+    background: %7; border: 1px solid %4; border-radius: 6px;
+    padding: 4px 10px; font-size: 13px;
+}
+QFrame#itemRow[selected="true"] { background: %5; }
+QFrame#itemRow[selected="true"] QLabel { color: #FFFFFF; }
+)")
+        .arg(panel, bgHover, muted, text, accent,
+             dark ? "#8FB8E8" : "#1E6FD9", base);
+    app.setStyleSheet(qss + extra);
 }
 
 } // namespace theme

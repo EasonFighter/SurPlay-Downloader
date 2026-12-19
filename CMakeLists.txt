@@ -11,7 +11,11 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Network Concurrent)
 add_executable(SurPlayDownloader WIN32
     src/main.cpp
     src/mainwindow.h  src/mainwindow.cpp
+    src/mainwindow_ui.cpp
+    src/mainwindow_query.cpp
+    src/mw_helpers.h
     src/theme.h       src/theme.cpp
+    src/widgets.h     src/widgets.cpp
     src/util.h        src/util.cpp
     src/downloader.h  src/downloader.cpp
     src/mojang.h      src/mojang.cpp
@@ -23,5 +27,5 @@ target_link_libraries(SurPlayDownloader PRIVATE
     Qt6::Widgets Qt6::Network Qt6::Concurrent)
 
 target_compile_definitions(SurPlayDownloader PRIVATE
-    APP_VERSION_STR="1.0.0.3 Beta"
+    APP_VERSION_STR="1.0.1.2 Beta"
     QT_NO_CAST_FROM_ASCII_DISABLED)
